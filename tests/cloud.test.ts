@@ -8,10 +8,25 @@ import { tmpdir } from 'node:os'
 import { createApi, rateGate } from '../server/api.ts'
 import { cloudCommand, runChild } from '../server/launch.ts'
 import { ready } from '../server/engine.ts'
-import { limits } from '../shared/cloud.ts'
+import { checkRelease, limits, previewDeadline } from '../shared/cloud.ts'
 import { analyze, observedOutput, type Experiment } from '../shared/data.ts'
 
 const origin = 'https://example.github.io'
+test('Temporary container URLs require an absolute cutoff and fail closed after expiry', () => {
+  const url = 'https://preview-example.b4a.run'
+  const time = Date.now()
+  const until = new Date(time + 30 * 60_000).toISOString()
+  checkRelease()
+  checkRelease('https://example.onrender.com')
+  checkRelease(url, until)
+  assert.equal(previewDeadline(url, until, time), Date.parse(until))
+  assert.equal(previewDeadline(url, until, Date.parse(until)), 0)
+  assert.throws(() => checkRelease(url))
+  assert.throws(() => checkRelease(url, new Date(time - 1000).toISOString()))
+  assert.throws(() => checkRelease(url, new Date(time + 7_200_000).toISOString()))
+  for (const bad of ['', url + '/', url + '.example.com', 'http://app.b4a.run', 'https://other.com'])
+    assert.throws(() => checkRelease(bad, until))
+})
 const request = {
   width: 17,
   height: 13,

@@ -39,3 +39,20 @@ export function safeOrigin(value: string) {
     return false
   }
 }
+
+// A free Back4app URL is temporary. Never extend the window on reload or retry.
+export function previewDeadline(origin: string, until = '', now = Date.now()) {
+  if (!origin.endsWith('.b4a.run')) return until ? 0 : Infinity
+  if (!/^https:\/\/[a-z0-9-]+\.b4a\.run$/.test(origin) || !until.endsWith('Z')) return 0
+  const expiry = Date.parse(until)
+  return expiry > now && expiry <= now + 3_600_000 ? expiry : 0
+}
+
+export function checkRelease(origin = '', until = '') {
+  if (!origin && !until) return
+  if (
+    !safeOrigin(origin) ||
+    !/^https:\/\/[a-z0-9-]+\.(onrender\.com|b4a\.run)$/.test(origin) ||
+    !previewDeadline(origin, until)
+  ) throw Error('Expected an approved HTTPS origin and a valid UTC cutoff for a Back4app preview')
+}

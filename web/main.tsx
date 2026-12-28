@@ -30,7 +30,7 @@ import {
   type Kind,
 } from '../shared/data'
 import { load, example, samples, run, type Picture } from './images'
-import { remote, probe, remoteRun } from './cloud'
+import { remote as configuredRemote, expiresAt, probe, remoteRun } from './cloud'
 import { limits, validShape } from '../shared/cloud'
 import { useClock, Transport, Icon, PanelTools, usePreference } from './controls'
 import { describeStage, schedule, snapshot, labels, serialLane, progress, type Snapshot } from './replay'
@@ -126,6 +126,7 @@ function App() {
   const [standard, result] = useState<Experiment>()
   const [cloudResult, setCloudResult] = useState<Experiment>()
   const [connection, setConnection] = useState<'off' | 'checking' | 'online'>('off')
+  const [remote, setRemote] = useState(configuredRemote)
   const cloud = connection === 'online' && !pic.guided
   const exp = cloud ? cloudResult : standard
   const counts = cloud ? cloudCounts : standardCounts
@@ -201,6 +202,17 @@ function App() {
     reset((i) => i + 1)
     warn(message)
   }
+  useEffect(() => {
+    if (!remote || !Number.isFinite(expiresAt)) return
+    const timer = window.setTimeout(() => {
+      setRemote('')
+      if (connection !== 'off') {
+        cancel.current?.abort()
+        fallback('The live preview has ended. Browser demo restored.')
+      }
+    }, Math.max(0, expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [remote, connection, standard, tab])
   async function toggleRemote() {
     if (connection === 'online') {
       fallback()

@@ -9,6 +9,7 @@ The [GitHub Actions workflow](../.github/workflows/visualizer.yml) verifies the 
 | Candidate | Fit | Constraint |
 | --- | --- | --- |
 | [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) | Free static hosting for a public repository on GitHub Free. The frontend only needs HTTPS. | No server processes. Keep the [Pages limits](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits) in mind. Confirm repository visibility separately before publication. |
+| [Back4app Web Deployment Free](https://www.back4app.com/pricing/container-as-a-service) | Docker, 0.25 CPU, 256 MB RAM, 100 GB transfer. | The [free URL lasts 60 minutes](https://www.back4app.com/blog/host-a-static-website-in-a-container). Use a manual, time-limited preview. Decline upgrades, card verification and paid auto-deploys. |
 | [Render Free](https://render.com/docs/free) | [Builds Dockerfiles](https://render.com/docs/docker). The [free instance](https://render.com/docs/compute-plans) lists 512 MB RAM and 0.1 CPU. | Spins down after 15 minutes of inactivity. A cold start can take about a minute. A workspace shares 750 free hours per month, bandwidth and build allowances. Free compute can still incur bandwidth or build charges with billing enabled. |
 | [Hugging Face Docker Spaces](https://huggingface.co/docs/hub/spaces-overview) | CPU Basic advertises two CPU cores and 16 GB RAM without an hourly hardware charge. | Creating a Docker Space requires a paid plan. Excluded under the zero-cost requirement. |
 
@@ -57,7 +58,7 @@ Use the [Dockerfile](../Dockerfile) instead of the Windows API in the first term
 
 ```powershell
 docker build -t in-parallel-api .
-docker run --rm --memory 512m --cpus 0.1 --pids-limit 96 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:10000:10000 -e ALLOWED_ORIGINS=http://127.0.0.1:5173,http://127.0.0.1:4193 in-parallel-api
+docker run --rm --memory 256000000 --memory-swap 256000000 --cpus 0.25 --pids-limit 96 --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=1777 --cap-drop=ALL --security-opt=no-new-privileges -p 127.0.0.1:10000:10000 -e ALLOWED_ORIGINS=http://127.0.0.1:5173,http://127.0.0.1:4193 in-parallel-api
 ```
 
 Use the same second terminal as above. With Playwright and Chromium available, run `node tests/hybrid.cjs --external-local` from another terminal to test the API at port 10000 through a temporary Pages site at port 4193. Set `CHROME_PATH` for an existing Chrome installation when needed. Without that switch the test starts a separate API with the host's native runners.
@@ -66,11 +67,11 @@ Before hosting, check all three outputs on a nonuniform image, repeat at 2048 ×
 
 ## Release sequence
 
-1. Push `feature/visualizer` to the personal repository. Wait for **Linux native, Docker and browser checks** to succeed on the exact commit. A skipped job is insufficient. The job compiles all three native runners and exercises the final image under a 0.1 CPU and 512 MiB quota.
+1. Push `feature/visualizer` to the personal repository. Wait for **Linux native, Docker and browser checks** to succeed on the exact commit. A skipped job is insufficient. The job runs the Docker API at 0.25 CPU and 256,000,000 bytes with swap disabled. It tests a 2048 x 1024 image and a browser upload, checks all three outputs and traces, then reports the container's peak memory and checks for out-of-memory events.
 2. Set the personal repository's Pages source to **GitHub Actions**. Merge the verified commit into `main`. The workflow rechecks the merged tree, publishes only `dist/`, and tests the published URL. With no API variable it verifies a browser walkthrough and a recorded comparison.
-3. Confirm the workspace cannot incur charges. Apply the Blueprint from `main` only with the Free instance selected. Check that the Pages origin matches `ALLOWED_ORIGINS` exactly. Verify the assigned Render HTTPS URL at `/v1/health`.
-4. In repository settings under **Secrets and variables → Actions → Variables**, set `VITE_NATIVE_API_ORIGIN` to the assigned Render origin. Run **Verify and publish In Parallel** on `main` again. Changing a variable by itself does not rebuild the frontend.
-5. The published smoke test uses the public-domain Clock fixture. It checks the real API response and output equality in Compare, then intercepts the API in the test browser only to verify fallback during outages. If the live service is unavailable, clear the variable and run the workflow again for a static release.
+3. Confirm there is no payment method, chargeable overage or paid plan. For a Back4app preview, use only this repository's `main` branch, the root Dockerfile, port 10000 and manual deployment on Free. Set `ALLOWED_ORIGINS` to the exact Pages origin. Configure `/v1/health` where supported and verify it at the assigned HTTPS origin. Record the provider's expiry in UTC.
+4. Run **Verify and publish In Parallel** on `main` with the assigned HTTPS origin as `preview_origin` and a UTC timestamp a few minutes before expiry as `preview_until` (ISO 8601 ending in Z). The workflow sets `VITE_NATIVE_API_ORIGIN` and `VITE_NATIVE_API_EXPIRES_AT` for this release only. The browser stops accepting live requests at the cutoff. Keep temporary URLs out of repository variables. A later dispatch without inputs restores the static site when no persistent API origin is set.
+5. The published smoke test uses the public-domain Clock fixture. It checks the real API response and output equality in Compare, then intercepts the API in the test browser only to verify fallback during outages. For a persistent Render deployment only, use the repository variable `VITE_NATIVE_API_ORIGIN` instead of preview inputs. Remove the variable and run the workflow again to disable it.
 
 ## Production configuration
 

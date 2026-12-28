@@ -1,10 +1,11 @@
-import { limits, safeOrigin, validShape, type RequestConfig } from '../shared/cloud.ts'
+import { limits, previewDeadline, safeOrigin, validShape, type RequestConfig } from '../shared/cloud.ts'
 import type { Experiment } from '../shared/data.ts'
 import type { Picture } from './images'
 
-const endpoint = import.meta.env.VITE_NATIVE_API_ORIGIN?.trim()
+const endpoint = import.meta.env.VITE_NATIVE_API_ORIGIN?.trim() || ''
+export const expiresAt = previewDeadline(endpoint, import.meta.env.VITE_NATIVE_API_EXPIRES_AT)
 export const remote =
-  endpoint && safeOrigin(endpoint) && import.meta.env.MODE !== 'native' ? endpoint : ''
+  expiresAt && safeOrigin(endpoint) && import.meta.env.MODE !== 'native' ? endpoint : ''
 const options = {
   credentials: 'omit',
   referrerPolicy: 'no-referrer',
@@ -12,10 +13,11 @@ const options = {
   cache: 'no-store',
 } as const
 export async function probe() {
+  if (!remote || Date.now() >= expiresAt) throw Error('Unavailable')
   const res = await fetch(remote + '/v1/health', { ...options, signal: AbortSignal.timeout(4500) })
   if (!res.ok) throw Error('Unavailable')
   const info = await res.json()
-  if (!info.ready || info.version !== 1 || info.limits?.maxWorkers !== limits.maxWorkers)
+  if (Date.now() >= expiresAt || !info.ready || info.version !== 1 || info.limits?.maxWorkers !== limits.maxWorkers)
     throw Error('Incompatible service')
 }
 export async function remoteRun(
@@ -23,7 +25,8 @@ export async function remoteRun(
   configs: RequestConfig[],
   signal: AbortSignal,
 ): Promise<Experiment> {
-  if (!remote || !validShape(pic.width, pic.height)) throw Error('Invalid image or endpoint')
+  if (!remote || Date.now() >= expiresAt || !validShape(pic.width, pic.height))
+    throw Error('Invalid image or endpoint')
   const { width, height, pixels } = pic
   const res = await fetch(remote + '/v1/run', {
     ...options,

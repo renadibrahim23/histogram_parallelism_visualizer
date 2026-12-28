@@ -5,6 +5,46 @@ const assert = require('node:assert/strict')
 const path = require('node:path')
 const fs = require('node:fs')
 
+// Keep the client and reference output outside the server's memory cgroup.
+async function checkLargestUpload(endpoint, origin) {
+  const { analyze, observedOutput } = await import('../shared/data.ts')
+  const { limits } = await import('../shared/cloud.ts')
+  const width = 2048, height = 1024
+  assert.equal(width * height, limits.maxPixels)
+  const pixels = Uint8Array.from({ length: width * height }, (_, i) => (i * 131 + (i >> 11)) % 256)
+  const expected = analyze(pixels).out
+  const configs = [
+    { kind: 'seq', workers: 1 },
+    { kind: 'omp', workers: 2 },
+    { kind: 'mpi', workers: 2 },
+  ]
+  const response = await fetch(endpoint + '/v1/run', {
+    method: 'POST',
+    redirect: 'error',
+    signal: AbortSignal.timeout(40000),
+    headers: {
+      Origin: origin,
+      'Content-Type': 'application/octet-stream',
+      'X-Experiment': JSON.stringify({ width, height, configs }),
+    },
+    body: pixels,
+  })
+  assert.equal(response.status, 200)
+  const result = await response.json()
+  assert.equal(result.execution, 'cloud')
+  assert.equal(result.rows.length, configs.length)
+  for (const [i, row] of result.rows.entries()) {
+    assert.equal(row.kind, configs[i].kind)
+    assert.equal(row.actual, configs[i].workers)
+    assert.equal(row.lanes.length, row.actual)
+    assert.equal(row.samples.length, limits.trials)
+    assert.ok(row.samples.every(ms => Number.isFinite(ms) && ms > 0))
+    assert.equal(row.mismatches, 0)
+    assert.deepEqual(observedOutput(pixels, row), expected)
+    console.log('PASS:', row.kind, row.actual, 'worker(s),', pixels.length, 'pixels, zero mismatches')
+  }
+}
+
 async function check() {
   const { createApi } = await import('../server/api.ts')
   const host = '127.0.0.1'
@@ -27,12 +67,16 @@ async function check() {
     : staticPreview
       ? ''
       : 'http://' + host + ':' + (api ? api.server.address().port : 10000)
-  if (production && endpoint) assert.match(endpoint, /^https:\/\/[a-z0-9-]+\.onrender\.com$/)
+  if (production) {
+    const { checkRelease } = await import('../shared/cloud.ts')
+    checkRelease(endpoint, process.env.VITE_NATIVE_API_EXPIRES_AT)
+  }
   const outDir = path.resolve('build/hybrid')
   const shots = path.resolve('build/hybrid-ui')
   fs.mkdirSync(shots, { recursive: true })
   let browser, preview
   try {
+    if (!production && !api && endpoint) await checkLargestUpload(endpoint, site.origin)
     if (!production) {
       const vite = await import('vite')
       process.env.VITE_NATIVE_API_ORIGIN = endpoint
