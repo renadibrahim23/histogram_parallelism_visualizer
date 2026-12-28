@@ -62,7 +62,12 @@ jobs:
             --cap-drop=ALL --security-opt=no-new-privileges \
             -e ALLOWED_ORIGINS=http://127.0.0.1:4193 -p 127.0.0.1:10000:10000 in-parallel:ci
           trap 'docker logs ip-api; docker rm -f ip-api' EXIT
-          curl --fail --silent --show-error --retry 12 --retry-delay 2 --retry-connrefused http://127.0.0.1:10000/v1/health
+          # Docker can accept a connection and reset it before Node starts listening.
+          # Only retry the read-only readiness probe, never an execution request.
+          curl --fail --silent --show-error --retry 20 --retry-all-errors --retry-delay 2 \
+            --max-time 5 --retry-max-time 60 --output "$RUNNER_TEMP/health.json" \
+            http://127.0.0.1:10000/v1/health
+          jq -e '.ready == true and .version == 1' "$RUNNER_TEMP/health.json"
           node tests/hybrid.cjs --external-local
       - name: Build production Pages artifact
         if: github.ref == 'refs/heads/main'
