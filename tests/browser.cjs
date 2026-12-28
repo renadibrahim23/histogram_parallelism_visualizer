@@ -70,29 +70,24 @@ async function check() {
     assert.equal(await page.locator('.filename').textContent(), pages ? 'camera.png' : 'moon.png')
     await click('Image explorer')
     const scenes = page.locator('.drawer .sample:has(.scene)')
-    assert.equal(await scenes.count(), pages ? 0 : 5)
-    if (!pages) {
-      for (const id of [17, 105, 450, 515, 643]) {
-        await scenes.filter({ hasText: 'our485 / ' + id }).click()
-        await page
-          .locator('.filename')
-          .filter({ hasText: 'lol-' + id + '.png' })
-          .waitFor()
-        await split.waitFor()
-        assert.match(await page.locator('footer').textContent(), /528 × 352/)
-        if (id === 17) {
-          await shot('lol-desk')
-          await tab('Compare')
-          await page.getByText('All outputs identical').waitFor()
-          assert.equal(await page.locator('.track').count(), 3)
-          await tab('Workspace')
-        }
-        await click('Image explorer')
-        if (id === 17) await shot('lol-picker')
-      }
-      await page.locator('.drawer .sample').filter({ hasText: 'moon.png' }).click()
-      await page.locator('.filename').filter({ hasText: 'moon.png' }).waitFor()
-    } else await click('Image explorer')
+    assert.equal(await scenes.count(), 5)
+    if (pages) assert.equal(await btn('moon.png').count(), 0)
+    for (const id of [17, 105, 450, 515, 643]) {
+      await scenes.filter({ hasText: 'our485 / ' + id }).click()
+      await page.locator('.filename').filter({ hasText: 'lol-' + id + '.png' }).waitFor()
+      await split.waitFor()
+      assert.match(await page.locator('footer').textContent(), /528 × 352/)
+      if (id === 17) await shot('lol-desk')
+      await tab('Compare')
+      await page.getByText('All outputs identical').waitFor()
+      assert.equal(await page.locator('.track').count(), 3)
+      await tab('Workspace')
+      await click('Image explorer')
+      if (id === 17) await shot('lol-picker')
+    }
+    const initial = pages ? 'camera.png' : 'moon.png'
+    await page.locator('.drawer .sample').filter({ hasText: initial }).click()
+    await page.locator('.filename').filter({ hasText: initial }).waitFor()
     await page.waitForTimeout(200)
     await move(split, 116, 0)
     assert.ok(+(await split.getAttribute('aria-valuenow')) > 60)
