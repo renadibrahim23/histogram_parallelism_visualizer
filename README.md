@@ -6,8 +6,6 @@
 
 An interactive visualization of histogram equalization using Sequential C++, OpenMP and MPI. Explore how parallel algorithms distribute work, synchronize execution and affect performance.
 
-A personal portfolio extension by **Renad Ibrahim**, built on a university HPC team project. The original contributors and report are credited [below](#credits).
-
 [![Interactive histogram equalization workspace](docs/screenshots/workspace.png)](https://renadibrahim23.github.io/histogram_parallelism_visualizer/)
 
 ## Try it online
