@@ -3,12 +3,18 @@ Histogram equalization visualizer by Renad Ibrahim, extending the university wor
 of Renad Ibrahim, Nada Serour, Fady Joseph, John George and Peter Maged.
 Original team repository https://github.com/Link2004tw/histogram_equilization
 
-Photographs in the Pages build come from scikit-image v0.19.3
+Camera and Clock come from scikit-image v0.19.3
 https://github.com/scikit-image/scikit-image/tree/v0.19.3/skimage/data
 https://scikit-image.org/docs/stable/api/skimage.data.html
 
 camera.png   Lav Varshney, CC0
 clock_motion.png   Stefan van der Walt, public domain
+
+LOL low-light inputs (our485 IDs 17, 105, 450, 515 and 643) come from the
+528 x 352 input panels in the university report figures. Dataset credit goes to
+Chen Wei, Wenjing Wang, Wenhan Yang and Jiaying Liu, authors of
+Deep Retinex Decomposition for Low-Light Enhancement, BMVC 2018.
+https://daooshee.github.io/BMVC2018website/
 
 The full local catalog also includes the university project's moon.png from
 the same collection. Its image-specific terms are unconfirmed. It is excluded
