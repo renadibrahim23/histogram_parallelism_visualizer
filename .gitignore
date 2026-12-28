@@ -35,3 +35,23 @@ results/*
 # Python
 __pycache__/
 *.pyc
+
+# In Parallel local development
+/build/
+/dist/
+/node_modules/
+/.cache/
+/.vite/
+*.tsbuildinfo
+/.pnpm-store/
+/coverage/
+/playwright-report/
+/test-results/
+*.bundle
+.env
+.env.*
+!.env.example
+.npmrc
+*.pem
+*.key
+*.pfx

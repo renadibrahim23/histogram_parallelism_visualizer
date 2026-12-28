@@ -19,7 +19,7 @@ if errorlevel 1 (
 )
 if not exist build mkdir build
 echo Building build\omp.exe ...
-cl /nologo /O2 /MD /D_CRT_SECURE_NO_WARNINGS /Fo:build\ /Fe:build\omp.exe /clr Source.cpp
+cl /nologo /O2 /openmp /MD /D_CRT_SECURE_NO_WARNINGS /Fo:build\ /Fe:build\omp.exe /clr Source.cpp
 if errorlevel 1 (
     echo.
     echo Build failed.

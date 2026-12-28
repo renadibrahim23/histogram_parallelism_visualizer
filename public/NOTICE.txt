@@ -1,0 +1,17 @@
+In Parallel
+Histogram equalization visualizer by Renad Ibrahim, extending the university work
+of Renad Ibrahim, Nada Serour, Fady Joseph, John George and Peter Maged.
+Original team repository https://github.com/Link2004tw/histogram_equilization
+
+Photographs in the Pages build come from scikit-image v0.19.3
+https://github.com/scikit-image/scikit-image/tree/v0.19.3/skimage/data
+https://scikit-image.org/docs/stable/api/skimage.data.html
+
+camera.png   Lav Varshney, CC0
+clock_motion.png   Stefan van der Walt, public domain
+
+The full local catalog also includes the university project's moon.png from
+the same collection. Its image-specific terms are unconfirmed. It is excluded
+from the Pages build.
+
+Third-party font, icon and runtime licenses are included alongside this file.

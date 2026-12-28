@@ -1,0 +1,125 @@
+name: Verify and publish In Parallel
+
+on:
+  push:
+    branches: [feature/visualizer, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visualizer-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Linux native, Docker and browser checks
+    if: github.repository == 'renadibrahim23/histogram_parallelism_visualizer' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install pinned frontend dependencies and browser driver
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund --ignore-scripts pnpm@12.30.1 playwright@1.62.1
+          echo "NODE_PATH=$RUNNER_TEMP/tools/node_modules" >> "$GITHUB_ENV"
+          echo "CHROME_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/tools/node_modules/.bin/pnpm" install --frozen-lockfile
+      - name: Build GCC, OpenMP and Open MPI runners and run CTest
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake g++ libopenmpi-dev openmpi-bin
+          npm run native
+          test -x build/release/ip_run
+          test -x build/release/ip_trace
+          test -x build/release/ip_profile
+      - name: Test native outputs, traces, API safeguards and recordings
+        env:
+          OMPI_MCA_rmaps_base_oversubscribe: '1'
+        run: npm test
+      - name: Build and check the static fallback
+        env:
+          VITE_NATIVE_API_ORIGIN: ''
+        run: |
+          npm run build:pages
+          node tests/browser.cjs --pages
+          node tests/hybrid.cjs --static-preview
+      - name: Build runtime image and run all three implementations
+        run: docker build --file ./Dockerfile --tag in-parallel:ci .
+      - name: Verify cross-origin uploads under free-tier limits
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --detach --name ip-api --memory=512m --cpus=0.1 --pids-limit=96 \
+            --read-only --tmpfs /tmp:rw,nosuid,nodev,size=64m,mode=1777 \
+            --cap-drop=ALL --security-opt=no-new-privileges \
+            -e ALLOWED_ORIGINS=http://127.0.0.1:4193 -p 127.0.0.1:10000:10000 in-parallel:ci
+          trap 'docker logs ip-api; docker rm -f ip-api' EXIT
+          curl --fail --silent --show-error --retry 12 --retry-delay 2 --retry-connrefused http://127.0.0.1:10000/v1/health
+          node tests/hybrid.cjs --external-local
+      - name: Build production Pages artifact
+        if: github.ref == 'refs/heads/main'
+        env:
+          VITE_NATIVE_API_ORIGIN: ${{ vars.VITE_NATIVE_API_ORIGIN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "$VITE_NATIVE_API_ORIGIN" && ! "$VITE_NATIVE_API_ORIGIN" =~ ^https://[a-z0-9-]+\.onrender\.com$ ]]; then
+            echo "::error::Use the assigned Render HTTPS origin without a trailing slash"
+            exit 1
+          fi
+          npm run build:pages
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+          retention-days: 1
+
+  publish:
+    name: Publish GitHub Pages
+    if: github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+  smoke:
+    name: Verify published app
+    needs: publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Check published site and available execution modes
+        env:
+          PAGES_URL: ${{ needs.publish.outputs.url }}
+          VITE_NATIVE_API_ORIGIN: ${{ vars.VITE_NATIVE_API_ORIGIN }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tools" --no-audit --no-fund --ignore-scripts playwright@1.62.1
+          export NODE_PATH="$RUNNER_TEMP/tools/node_modules"
+          export CHROME_PATH="$(command -v google-chrome)"
+          node tests/hybrid.cjs --production

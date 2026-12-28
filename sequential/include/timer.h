@@ -26,8 +26,9 @@ private:
 
 } // namespace util
 
-extern "C" {
-#endif
+#else
+
+/* The legacy C timer shares a name with POSIX timer_t. C++ uses util::Timer. */
 
 typedef struct {
     double start_time;
@@ -36,8 +37,6 @@ typedef struct {
 void timer_start(timer_t* t);
 double timer_elapsed_ms(const timer_t* t);
 
-#ifdef __cplusplus
-}
 #endif
 
 #endif

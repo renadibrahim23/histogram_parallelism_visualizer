@@ -22,71 +22,7 @@ using namespace System::IO;
 
 #pragma managed(push, off)
 
-void histogram_equalization_omp(const int* image, int num_pixels, int* output)
-{
-    const int num_bins = 256;
-    int bins[num_bins] = {};
-    int mapping[num_bins] = {};
-    std::vector<int> thread_totals(omp_get_max_threads(), 0);
-
-#pragma omp parallel
-    {
-
-        int local_bins[num_bins] = {};
-        int id = omp_get_thread_num();
-        int running_count = 0;
-
-        // Compute histogram in parallel
-#pragma omp for nowait
-        for (int i = 0; i < num_pixels; i++)
-            local_bins[image[i]]++;
-
-        // Merge local histograms into global histogram
-#pragma omp critical
-        {
-            for (int i = 0; i < num_bins; i++)
-                bins[i] += local_bins[i];
-        }
-
-        // Wait until all threads finish merging their local histograms
-#pragma omp barrier
-
-        // Compute cumulative probabilities in parallel
-        // Each thread computes its own cumulative count for its portion of the bins
-        // Each thread has its own local running count, which is then stored in the global mapping array
-#pragma omp for schedule(static) nowait
-        for (int i = 0; i < num_bins; i++) {
-            running_count += bins[i];
-            mapping[i] = running_count;
-        }
-
-        // Store the final cumulative count for this thread in the thread_totals array
-        thread_totals[id] = running_count;
-
-        // Wait until all threads store their cumulative counts
-#pragma omp barrier
-
-        // Each thread calculates its local offset based on the cumulative counts of all previous threads
-        int offset = 0;
-        for (int t = 0; t < id; t++)
-            offset += thread_totals[t];
-
-        // Apply the offset to the mapping array to get the final cumulative counts
-        // Normalize the cumulative counts to get the new pixel intensities
-#pragma omp for schedule(static)
-        for (int i = 0; i < num_bins; i++) {
-            int cumulative_count = mapping[i] + offset;
-            mapping[i] = static_cast<int>(
-                255LL * cumulative_count / num_pixels
-                );
-        }
-
-        // Apply the new mapping to each pixel in parallel
-#pragma omp for nowait
-        for (int i = 0; i < num_pixels; i++)
-            output[i] = mapping[image[i]];
-    }
-}
+#include "kernel.hpp"
 #pragma managed(pop)
 
 static std::string trim_copy(const std::string& s)

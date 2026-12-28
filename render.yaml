@@ -1,0 +1,15 @@
+# Review the workspace billing conditions before applying this Blueprint.
+services:
+  - type: web
+    name: in-parallel-native
+    runtime: docker
+    plan: free
+    repo: https://github.com/renadibrahim23/histogram_parallelism_visualizer
+    branch: main
+    autoDeployTrigger: 'off'
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /v1/health
+    envVars:
+      - key: ALLOWED_ORIGINS
+        value: https://renadibrahim23.github.io
