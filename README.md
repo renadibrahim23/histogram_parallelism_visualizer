@@ -56,13 +56,13 @@ npm.cmd run preview:pages
 
 Preview [the Pages build](http://127.0.0.1:4173/histogram_parallelism_visualizer/). Vite produces a complete static site under `dist/`. The default Pages base is `/histogram_parallelism_visualizer/`, configurable with `PAGES_BASE`. The commands above only build and preview locally. The [GitHub Actions workflow](.github/workflows/visualizer.yml) verifies the feature branch and publishes from `main` after verification passes.
 
-The Pages catalog contains Camera and Clock. The local catalog also includes Moon and five LOL low-light scenes. Static uploads get a sequential TypeScript walkthrough. Recorded parallel traces and benchmark tables are available only for matching sample inputs. The browser verifies a SHA-256 digest of the decoded pixels before using a recording. Serve the app over HTTPS or localhost for Web Crypto.
+The [public visualizer](https://renadibrahim23.github.io/histogram_parallelism_visualizer/) includes Camera, Clock and five LOL low-light scenes. The local catalog also includes Moon. Static uploads get a sequential TypeScript walkthrough. Recorded parallel traces and benchmark tables are available only for matching sample inputs. The browser verifies a SHA-256 digest of the decoded pixels before using a recording. Serve the app over HTTPS or localhost for Web Crypto.
 
 ### LOL low-light samples
 
 Open **Image explorer → LOL · Low light**. Start with Writing desk (17), then compare Under the sink (105), Still life (450), Backpack (515) and Shoes (643). These scenes come from the `our485` split of [LOL](https://daooshee.github.io/BMVC2018website/) by Chen Wei, Wenjing Wang, Wenhan Yang and Jiaying Liu.
 
-The full dataset is separate from this repository. Each sample reads only the 528 × 352 low-light panel embedded in the corresponding [university report figure](report/figures). All outputs, traces and timings use those pixels. The original 600 × 400 files, the historical equalized panel and the normal-light reference are excluded from these measurements. The Pages build omits the LOL figures and recordings because public redistribution terms were unclear.
+The full dataset is separate from this repository. Each sample reads only the 528 × 352 low-light panel embedded in the corresponding [university report figure](report/figures). All outputs, traces and timings use those pixels. The original 600 × 400 files, the historical equalized panel and the normal-light reference are excluded from these measurements. Both builds use the same five report figures and load the corresponding native recording when you select a scene.
 
 ## Comparing executions
 
